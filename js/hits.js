@@ -14,7 +14,9 @@
       from = r.origin === location.origin ? '(this site)' : r.hostname.replace(/^www\./, '');
     }
   } catch { /* keep (direct) */ }
-  send('view', from);
+  // A reload is not a new page view.
+  const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+  if (!nav || nav.type !== 'reload') send('view', from);
 
   const kindOf = (a, u) => {
     if (u.protocol === 'mailto:') return ['email', 'email'];

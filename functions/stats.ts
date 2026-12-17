@@ -52,15 +52,15 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const sections = SITES.map((s) => section(s, results.filter((r) => r.site === s.host), dayList)).join("\n");
   const overview = SITES.map((s) => {
     const rows = results.filter((r) => r.site === s.host);
-    const v = sum(rows.filter((r) => r.kind === "view")), st = sum(rows.filter((r) => r.kind === "store"));
-    return `<tr><td><a href="#${s.host}">${esc(s.name)}</a></td><td class="num">${fmt(v)}</td><td class="num">${fmt(st)}</td><td class="num">${fmt(sum(rows) - v)}</td></tr>`;
+    const v = sum(rows.filter((r) => r.kind === "view")), u = sum(rows.filter((r) => r.kind === "visitor")), st = sum(rows.filter((r) => r.kind === "store"));
+    return `<tr><td><a href="#${s.host}">${esc(s.name)}</a></td><td class="num">${fmt(u)}</td><td class="num">${fmt(v)}</td><td class="num">${fmt(st)}</td><td class="num">${fmt(sum(rows) - v - u)}</td></tr>`;
   }).join("");
 
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>Site stats</title><style>${CSS}</style></head><body><main>
 <header><h1>Site stats</h1><nav aria-label="Range">${RANGES.map((r) => `<a href="?days=${r}"${r === days ? ' aria-current="page"' : ""}>${r} days</a>`).join("")}</nav></header>
-<p class="note">Page views and link clicks counted by our own script on each site, ${esc(dayList[0])} to ${esc(dayList[dayList.length - 1])} (UTC), bots left out. Visits, countries and devices: <a href="https://dash.cloudflare.com/?to=/:account/web-analytics" rel="noopener">Cloudflare Web Analytics</a>.</p>
-<section class="overview"><table><thead><tr><th>Site</th><th class="num">Page views</th><th class="num">Store clicks</th><th class="num">All clicks</th></tr></thead><tbody>${overview}</tbody></table></section>
+<p class="note">Page views and link clicks counted by our own script on each site, ${esc(dayList[0])} to ${esc(dayList[dayList.length - 1])} (UTC), bots left out. Reloads are not counted as page views. Visitors are counted once a day each, so over several days someone who comes back on three days counts three times. Visits, countries and devices: <a href="https://dash.cloudflare.com/?to=/:account/web-analytics" rel="noopener">Cloudflare Web Analytics</a>.</p>
+<section class="overview"><table><thead><tr><th>Site</th><th class="num">Visitors</th><th class="num">Page views</th><th class="num">Store clicks</th><th class="num">All clicks</th></tr></thead><tbody>${overview}</tbody></table></section>
 ${sections}
 </main></body></html>`;
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
@@ -83,7 +83,9 @@ function list(title: string, items: [string, number][], empty: string) {
 
 function chart(rows: Row[], dayList: string[], name: string) {
   const perDay = new Map(dayList.map((d) => [d, 0]));
+  const visitorsPerDay = new Map<string, number>();
   for (const r of rows) if (r.kind === "view") perDay.set(r.day, (perDay.get(r.day) || 0) + r.n);
+  for (const r of rows) if (r.kind === "visitor") visitorsPerDay.set(r.day, (visitorsPerDay.get(r.day) || 0) + r.n);
   const values = dayList.map((d) => perDay.get(d) || 0);
   const max = Math.max(...values);
   if (max === 0) return `<p class="empty">No page views in this range yet.</p>`;
@@ -95,7 +97,7 @@ function chart(rows: Row[], dayList: string[], name: string) {
     const x = left + i * bw + gap / 2, w = Math.max(1, bw - gap), yy = y(v), h = H - bottom - yy;
     const r = Math.min(4, w / 2, h);
     const path = h <= 0 ? "" : `M${x},${H - bottom}V${yy + r}Q${x},${yy} ${x + r},${yy}H${x + w - r}Q${x + w},${yy} ${x + w},${yy + r}V${H - bottom}Z`;
-    return `<g class="bar"><rect class="hit" x="${left + i * bw}" y="${top}" width="${bw}" height="${H - bottom - top}"/>${path ? `<path d="${path}"/>` : ""}<title>${label(dayList[i])}: ${fmt(v)} page view${v === 1 ? "" : "s"}</title></g>`;
+    return `<g class="bar"><rect class="hit" x="${left + i * bw}" y="${top}" width="${bw}" height="${H - bottom - top}"/>${path ? `<path d="${path}"/>` : ""}<title>${label(dayList[i])}: ${fmt(v)} page view${v === 1 ? "" : "s"}, ${fmt(visitorsPerDay.get(dayList[i]) || 0)} visitor${visitorsPerDay.get(dayList[i]) === 1 ? "" : "s"}</title></g>`;
   }).join("");
   const ticks = [0, Math.round(values.length / 2), values.length - 1].filter((v, i, a) => a.indexOf(v) === i)
     .map((i) => {
@@ -111,9 +113,9 @@ ${bars}${ticks}</svg><figcaption>Page views per day. Hover a bar for the number.
 
 function section(site: { host: string; name: string }, rows: Row[], dayList: string[]) {
   const views = rows.filter((r) => r.kind === "view"), store = rows.filter((r) => r.kind === "store");
-  const clicks = rows.filter((r) => r.kind !== "view" && r.kind !== "store");
+  const clicks = rows.filter((r) => r.kind !== "view" && r.kind !== "visitor" && r.kind !== "store");
   const storeBy = (t: string) => sum(store.filter((r) => r.target === t));
-  const tiles = [["Page views", sum(views)], ["App Store clicks", storeBy("app-store")], ["Google Play clicks", storeBy("google-play")], ["Other link clicks", sum(clicks)]]
+  const tiles = [["Visitors", sum(rows.filter((r) => r.kind === "visitor"))], ["Page views", sum(views)], ["App Store clicks", storeBy("app-store")], ["Google Play clicks", storeBy("google-play")], ["Other link clicks", sum(clicks)]]
     .map(([k, v]) => `<div class="tile"><span class="v">${fmt(v as number)}</span><span class="k">${k}</span></div>`).join("");
   if (!rows.length) {
     return `<section id="${site.host}"><h2>${esc(site.name)} <small>${esc(site.host)}</small></h2><p class="empty">Nothing counted in this range yet.</p></section>`;
