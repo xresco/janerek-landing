@@ -1,7 +1,9 @@
 // GET /stats: one private page with page views and link clicks for all our sites, from the shared web-stats D1
 // database (binding STATS). Protected by a password (secret STATS_PASSWORD, set with
 //   npx wrangler pages secret put STATS_PASSWORD --project-name janerek-landing
-// ); any user name works. Without the secret the page stays closed. ?days=7|30|90 picks the range.
+// ), entered once on a login page (POST /stats). The browser then keeps a cookie for a year: an HMAC of a fixed text
+// keyed with the password, so changing the password signs every device out. /stats?signout clears it. Without the
+// secret the page stays closed. ?days=7|30|90 picks the range.
 // Visits, countries and devices are in Cloudflare Web Analytics; this page shows what that can't: clicks.
 
 interface Env { STATS?: D1Database; STATS_PASSWORD?: string }
@@ -23,20 +25,63 @@ function closed(status: number, text: string, extra: Record<string, string> = {}
   return new Response(text, { status, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex", ...extra } });
 }
 
-function allowed(request: Request, password: string): boolean {
-  const auth = request.headers.get("authorization") || "";
-  if (!auth.startsWith("Basic ")) return false;
-  let given = "";
-  try { given = atob(auth.slice(6)).split(":").slice(1).join(":"); } catch { return false; }
-  if (given.length !== password.length) return false;
+const COOKIE = "stats_session";
+const YEAR = 365 * 86400;
+
+function same(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
   let diff = 0;
-  for (let i = 0; i < password.length; i++) diff |= given.charCodeAt(i) ^ password.charCodeAt(i);
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }
 
+async function sessionToken(password: string): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode("janerek.com/stats session v1"));
+  return [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function cookieValue(request: Request): string {
+  const m = (request.headers.get("cookie") || "").match(new RegExp(`(?:^|;\\s*)${COOKIE}=([0-9a-f]+)`));
+  return m ? m[1] : "";
+}
+
+const page = (status: number, html: string, extra: Record<string, string> = {}) =>
+  new Response(html, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex", ...extra } });
+
+function loginPage(wrong: boolean) {
+  return page(401, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>Site stats: sign in</title>
+<style>:root{color-scheme:light dark;--fg:#1f2328;--bg:#fff;--line:#d0d7de;--accent:#257de0}@media (prefers-color-scheme:dark){:root{--fg:#e6edf3;--bg:#0d1117;--line:#30363d;--accent:#338ced}}
+body{font:16px/1.5 system-ui,sans-serif;color:var(--fg);background:var(--bg);margin:0;display:grid;place-items:center;min-height:100vh}
+form{width:min(320px,90vw);display:flex;flex-direction:column;gap:12px}h1{font-size:20px;margin:0}
+input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+button{font:inherit;font-weight:600;padding:10px;border:0;border-radius:8px;background:var(--accent);color:#fff;cursor:pointer}.err{color:#d1242f;margin:0}</style></head>
+<body><form method="post" action="/stats"><h1>Site stats</h1>
+<input type="text" name="username" value="stats" autocomplete="username" hidden>
+<label for="pw">Password</label><input id="pw" type="password" name="password" autocomplete="current-password" required autofocus>
+${wrong ? '<p class="err">Wrong password.</p>' : ""}<button type="submit">Sign in</button></form></body></html>`);
+}
+
+export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+  if (!env.STATS_PASSWORD) return closed(503, "Not set up yet: set the STATS_PASSWORD secret first.");
+  let given = "";
+  try { given = String((await request.formData()).get("password") || ""); } catch { /* not a form */ }
+  if (!same(given, env.STATS_PASSWORD)) {
+    await new Promise((r) => setTimeout(r, 1000)); // slows down guessing
+    return loginPage(true);
+  }
+  const token = await sessionToken(env.STATS_PASSWORD);
+  return new Response(null, { status: 303, headers: { location: "/stats", "cache-control": "no-store",
+    "set-cookie": `${COOKIE}=${token}; Path=/stats; Max-Age=${YEAR}; HttpOnly; Secure; SameSite=Lax` } });
+};
+
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   if (!env.STATS_PASSWORD) return closed(503, "Not set up yet: set the STATS_PASSWORD secret first.");
-  if (!allowed(request, env.STATS_PASSWORD)) return closed(401, "Password needed.", { "www-authenticate": 'Basic realm="stats", charset="UTF-8"' });
+  if (new URL(request.url).searchParams.has("signout")) {
+    return new Response(null, { status: 303, headers: { location: "/stats", "cache-control": "no-store", "set-cookie": `${COOKIE}=; Path=/stats; Max-Age=0; HttpOnly; Secure; SameSite=Lax` } });
+  }
+  if (!same(cookieValue(request), await sessionToken(env.STATS_PASSWORD))) return loginPage(false);
   if (!env.STATS) return closed(500, "The STATS database binding is missing.");
 
   const asked = Number(new URL(request.url).searchParams.get("days"));
@@ -58,7 +103,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
 
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>Site stats</title><style>${CSS}</style></head><body><main>
-<header><h1>Site stats</h1><nav aria-label="Range">${RANGES.map((r) => `<a href="?days=${r}"${r === days ? ' aria-current="page"' : ""}>${r} days</a>`).join("")}</nav></header>
+<header><h1>Site stats</h1><nav aria-label="Range">${RANGES.map((r) => `<a href="?days=${r}"${r === days ? ' aria-current="page"' : ""}>${r} days</a>`).join("")}<a href="?signout">Sign out</a></nav></header>
 <p class="note">Page views and link clicks counted by our own script on each site, ${esc(dayList[0])} to ${esc(dayList[dayList.length - 1])} (UTC), bots left out. Reloads are not counted as page views. Visitors are counted once a day each, so over several days someone who comes back on three days counts three times. Visits, countries and devices: <a href="https://dash.cloudflare.com/?to=/:account/web-analytics" rel="noopener">Cloudflare Web Analytics</a>.</p>
 <section class="overview"><table><thead><tr><th>Site</th><th class="num">Visitors</th><th class="num">Page views</th><th class="num">Store clicks</th><th class="num">All clicks</th></tr></thead><tbody>${overview}</tbody></table></section>
 ${sections}
