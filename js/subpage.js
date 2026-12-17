@@ -11,7 +11,7 @@
 
             // Privacy
             privacy_page_title: 'سياسة الخصوصية',
-            privacy_updated: 'آخر تحديث: فبراير 2026',
+            privacy_updated: 'آخر تحديث: ديسمبر 2026',
             privacy_intro: 'في جانرك، خصوصيتك أساسية في كل ما نقوم به. توضح سياسة الخصوصية هذه كيف نجمع ونستخدم ونكشف ونحمي معلوماتك عند استخدام تطبيقنا وخدماتنا.',
             privacy_h1: '1. المعلومات التي نجمعها',
             privacy_p1: 'معلومات الحساب: عند إنشاء حساب، نجمع اسمك، تاريخ ميلادك، بريدك الإلكتروني، وبيانات المصادقة (عبر Google أو Facebook أو Apple Sign-In).',
@@ -30,6 +30,7 @@
             privacy_p7: 'نحن لا نبيع بياناتك الشخصية لأطراف ثالثة. قد نشارك المعلومات في الحالات المحدودة التالية:',
             privacy_li6: 'المستخدمون الآخرون: معلومات ملفك الشخصي مرئية لأعضاء جانرك الآخرين كجزء من الخدمة',
             privacy_li7: 'مزودو الخدمة: نستخدم خدمات طرف ثالث (استضافة سحابية، تحليلات) تعالج البيانات نيابة عنا وفق اتفاقيات سرية صارمة',
+            privacy_li7b: 'الموقع الإلكتروني: نحصي زيارات الصفحات والنقرات على الروابط دون ملفات تعريف الارتباط (كوكيز)، باستخدام Plausible وCloudflare Web Analytics وعدّاد خاص بنا. لا نسجّل سوى الصفحة والرابط والموقع الذي أتيت منه واليوم، كمجموع يومي، دون أي معلومات عنك.',
             privacy_li8: 'المتطلبات القانونية: قد نكشف المعلومات إذا كان ذلك مطلوباً بموجب القانون أو لحماية سلامة مستخدمينا',
             privacy_h4: '4. أمان البيانات',
             privacy_p8: 'نطبق إجراءات أمان معيارية في الصناعة لحماية معلوماتك الشخصية، بما في ذلك نقل البيانات المشفرة والبنية التحتية السحابية الآمنة والمراجعات الأمنية المنتظمة.',
@@ -152,7 +153,7 @@
 
             // Privacy
             privacy_page_title: 'Privacy Policy',
-            privacy_updated: 'Last updated: February 2026',
+            privacy_updated: 'Last updated: December 2026',
             privacy_intro: 'At Janerek, your privacy is fundamental to everything we do. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our mobile application and services.',
             privacy_h1: '1. Information We Collect',
             privacy_p1: 'Account Information: When you create an account, we collect your name, date of birth, email address, and authentication credentials (via Google, Facebook, or Apple Sign-In).',
@@ -171,6 +172,7 @@
             privacy_p7: 'We do not sell your personal data to third parties. We may share information in the following limited circumstances:',
             privacy_li6: 'Other Users: Your profile information is visible to other Janerek members as part of the service',
             privacy_li7: 'Service Providers: We use third-party services (cloud hosting, analytics) that process data on our behalf under strict confidentiality agreements',
+            privacy_li7b: 'This website: we count page views and link clicks without cookies, with Plausible, Cloudflare Web Analytics and a counter of our own. Only the page, the link, the site you came from and the day are recorded, as daily totals, with nothing about you.',
             privacy_li8: 'Legal Requirements: We may disclose information if required by law or to protect the safety of our users',
             privacy_h4: '4. Data Security',
             privacy_p8: 'We implement industry-standard security measures to protect your personal information, including encrypted data transmission, secure cloud infrastructure, and regular security audits.',

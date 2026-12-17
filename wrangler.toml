@@ -4,3 +4,10 @@ pages_build_output_dir = "."
 
 [vars]
 SUPABASE_URL = "https://zwnluqyhpjfezjeudfaj.supabase.co"
+
+# Page views and link clicks of our sites (functions/hit.ts writes, functions/stats.ts reads).
+# Shared with babyvs.app, motorvs.com and thetennisapp.com; schema in the Babyvs repo (website/stats/schema.sql).
+[[d1_databases]]
+binding = "STATS"
+database_name = "web-stats"
+database_id = "e1f85f9d-1a7e-4a1c-8d31-927837702995"

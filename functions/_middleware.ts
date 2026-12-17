@@ -6,6 +6,7 @@ import { pickLang, langCookie, dirFor } from "./_lang";
 //   on the fly so the first paint is in the correct direction and the right
 //   webfont. The page's `data-i18n` text swap is still done by main.js /
 //   subpage.js.
+// - On HTML responses: adds js/hits.js (page views and link clicks, see functions/hit.ts).
 // - On HTML responses: sets the language cookie so subsequent visits and
 //   client JS see the same value without re-running detection.
 //
@@ -16,7 +17,7 @@ export const onRequest: PagesFunction = async (context) => {
   const { request, next } = context;
   const url = new URL(request.url);
 
-  if (url.pathname.startsWith("/user/")) {
+  if (url.pathname.startsWith("/user/") || url.pathname === "/stats" || url.pathname === "/hit") {
     return next();
   }
 
@@ -30,6 +31,12 @@ export const onRequest: PagesFunction = async (context) => {
   const newClass = `lang-${lang}`;
 
   const rewriter = new HTMLRewriter()
+    // Page views and link clicks for /stats (js/hits.js): no cookies, nothing about the visitor.
+    .on("head", {
+      element(el) {
+        el.append('<script src="/js/hits.js" defer></script>', { html: true });
+      },
+    })
     .on("html", {
       element(el) {
         el.setAttribute("lang", lang);
